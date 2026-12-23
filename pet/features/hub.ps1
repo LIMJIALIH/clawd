@@ -420,6 +420,13 @@ function Hub-Play {
 }
 
 function Hub-Style {
+  $who = Hub-Card 'Character'
+  $row = Hub-Wrap $who
+  foreach ($k in $CHARACTERS.Keys) {
+    $look = 'Chip'; if ($CHAR.key -eq $k) { $look = 'On' }
+    [void](Hub-Button $row $CHARACTERS[$k] { param($b) Choose-Character $b.DataContext } $look $k)
+  }
+  if ($FIGURE.sprite) { [void](Hub-Text $who 'The outfits are cut to fit Clawd. Pick Clawd to wear them.' '#8E86A8' 11); return }
   $pick = Hub-Card 'Wardrobe'
   $row = Hub-Wrap $pick
   $look = 'Chip'; if ($S.outfitChoice -eq 'daily') { $look = 'On' }

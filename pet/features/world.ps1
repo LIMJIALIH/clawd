@@ -384,6 +384,7 @@ function Tick-World([double]$dt, [double]$now) {
 
 function Init-World {
   Apply-Settings
+  Apply-Character
   # Starting hidden-at-boot is not a thing: the setting only says whether the link exists.
   $SET.startWithWindows = [IO.File]::Exists($StartupLink)
   # A plugin update moves this script, so an existing link is pointed at where it is now.

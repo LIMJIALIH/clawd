@@ -138,6 +138,37 @@ function Run-SelfTest {
       Handle-Event ([pscustomobject]@{ kind = 'show' })
       "screens [$all] walls $span, rescued=$back, shown=$($root.Visibility)"
     }
+    'characters' = {
+      # Every character in every situation, pictured next to the state file.
+      $was = $SET.character; $keep = @{}; foreach ($k in 'action', 'sky', 'air', 'dragging', 'vy', 'mood', 't', 'phase', 'dur', 'face') { $keep[$k] = $S[$k] }
+      $shots = @('idle', 'walk', 'run', 'sleep', 'wave', 'shake', 'sit', 'type', 'drag', 'hop', 'fly', 'jetpack', 'parachute', 'balloon')
+      foreach ($key in $CHARACTERS.Keys) {
+        $SET.character = $key; Apply-Character
+        $strip = [Windows.Media.DrawingVisual]::new(); $dc = $strip.RenderOpen()
+        $dc.DrawRectangle([Windows.Media.Brushes]::WhiteSmoke, $null, [Windows.Rect]::new(0, 0, $WIN_W * 7, $WIN_H * 2))
+        for ($i = 0; $i -lt $shots.Count; $i++) {
+          $a = $shots[$i]
+          $S.dragging = $a -eq 'drag'; $S.air = $a -eq 'hop'; $S.sky = $a -in $SKY_ACTIONS; $S.phase = 'go'
+          $S.vy = 0; $S.mood = 'idle'; $S.t = 0.3; $S.dur = 9; $S.action = $a; $S.face = 1; if ($a -eq 'run') { $S.face = -1 }
+          Show-Prop @{ walk = 'umbrella'; wave = 'sign'; sit = 'mug'; idle = 'nightcap' }[$a]
+          Draw 0.3; Draw 0.9
+          $stage.UpdateLayout()
+          $bmp = [Windows.Media.Imaging.RenderTargetBitmap]::new($WIN_W, $WIN_H, 96, 96, [Windows.Media.PixelFormats]::Pbgra32)
+          $bmp.Render($stage)
+          $dc.DrawImage($bmp, [Windows.Rect]::new(($i % 7) * $WIN_W, [Math]::Floor($i / 7) * $WIN_H, $WIN_W, $WIN_H))
+        }
+        $dc.Close()
+        $all = [Windows.Media.Imaging.RenderTargetBitmap]::new($WIN_W * 7, $WIN_H * 2, 96, 96, [Windows.Media.PixelFormats]::Pbgra32)
+        $all.Render($strip)
+        $png = [Windows.Media.Imaging.PngBitmapEncoder]::new(); $png.Frames.Add([Windows.Media.Imaging.BitmapFrame]::Create($all))
+        $fs = [IO.File]::Create((Join-Path $petDir "character-$key.png")); $png.Save($fs); $fs.Close()
+      }
+      $loaded = $CHAR.key
+      foreach ($k in $keep.Keys) { $S[$k] = $keep[$k] }
+      $SET.character = 'nobody'; Apply-Character; $fallback = $CHAR.key
+      $SET.character = $was; Apply-Character
+      "$($CHARACTERS.Count) characters, last '$loaded', unknown falls back to '$fallback', now '$($CHAR.key)'"
+    }
     'hub' = {
       Open-Hub; $n = 0
       $HUBUI.shell.BeginAnimation([Windows.UIElement]::OpacityProperty, $null)

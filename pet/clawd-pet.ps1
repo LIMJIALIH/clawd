@@ -73,10 +73,13 @@ $PY = 10
 $ART_W = 16 * $PX
 $ART_H = 5 * $PY
 $WIN_W = 260
-$WIN_H = 220
+# Tall enough for a bubble over the taller characters.
+$WIN_H = 290
 # The sprite's top-left inside the window; its feet sit on the window's bottom edge.
 $SPRITE_X = ($WIN_W - $ART_W) / 2
 $SPRITE_Y = $WIN_H - $ART_H - 2
+# The character's height, and whether it is a sprite (features\character.ps1) or Clawd.
+$FIGURE = @{ height = $ART_H; sprite = $false }
 
 function New-Rect([double]$col, [double]$row, [double]$w, [double]$h, $brush) {
   $r = [Windows.Shapes.Rectangle]::new()
@@ -358,7 +361,8 @@ function Set-Outfit([string]$key) {
   }
   $armL.Fill = $arms; $armR.Fill = $arms
   # The bubble clears the hat.
-  $bubble.Margin = "0,0,0,$($ART_H + 10 - $top * $PY)"
+  if ($FIGURE.sprite) { $top = 0.0 }
+  $bubble.Margin = "0,0,0,$($FIGURE.height + 10 - $top * $PY)"
 }
 
 # "daily" is the same random pick all day, restarts or not.
@@ -463,7 +467,7 @@ function Float([string]$glyph, $brush, [double]$size = 16, [double]$life = 1.4) 
   $tb.FontWeight = 'Bold'
   $tb.Foreground = $brush
   $x0 = $WIN_W / 2 + $rand.Next(-30, 30)
-  $y0 = $SPRITE_Y - 6
+  $y0 = $SPRITE_Y + $ART_H - $FIGURE.height - 6
   [Windows.Controls.Canvas]::SetLeft($tb, $x0)
   [Windows.Controls.Canvas]::SetTop($tb, $y0)
   [void]$fx.Children.Add($tb)
@@ -512,7 +516,7 @@ function Pick-Screen {
   $S.left = $here.l + $ART_W / 2
   $S.right = $here.r - $ART_W / 2
   $S.floor = $here.b
-  $S.top = $here.t + $ART_H
+  $S.top = $here.t + $FIGURE.height
 }
 
 # Never lost: back inside its screen and never below the floor.
@@ -930,9 +934,16 @@ function Draw([double]$now) {
   $body.Opacity = $fade
 
   if ($eyes -eq 'open' -and $S.blinkFor -gt 0) { $eyes = 'shut' }
-  Set-Legs $legStep $tucked
-  Set-Eyes $eyes
-  Set-Arms $armLRow $armRRow
+  if ($FIGURE.sprite) {
+    # The frames bob, crouch and breathe by themselves.
+    Draw-Character $now
+    if (-not $S.sky) { $bob = 0.0 }
+    if ($a -in @('sleep', 'break')) { $sy = 1.0 }
+  } else {
+    Set-Legs $legStep $tucked
+    Set-Eyes $eyes
+    Set-Arms $armLRow $armRRow
+  }
 
   $flip.ScaleX = $S.face
   $squash.ScaleX = $sx; $squash.ScaleY = $sy
@@ -944,7 +955,7 @@ function Draw([double]$now) {
     $nudge.X = $S.face * $ART_W / 2
   } else {
     $turn.Angle = $angle
-    if ($spinMiddle) { $turn.CenterY = -$ART_H / 2 }
+    if ($spinMiddle) { $turn.CenterY = -$FIGURE.height / 2 }
   }
 
   # The window grows with the Size setting; its feet stay on the floor.
@@ -1019,7 +1030,7 @@ function Step-Ground([double]$dt, [double]$now) {
       }
     }
     'sleep' {
-      if ([int]($S.t / 1.3) -ne [int](($S.t - $dt) / 1.3)) { Float 'z' $DARK (12 + $rand.Next(6)) 2.2 }
+      if (-not $FIGURE.sprite -and [int]($S.t / 1.3) -ne [int](($S.t - $dt) / 1.3)) { Float 'z' $DARK (12 + $rand.Next(6)) 2.2 }
     }
     'break' {
       if ([int]($S.t / 6) -ne [int](($S.t - $dt) / 6)) { Say 'Stretch break! 💧 Stand up with me!' 4 }
@@ -1066,7 +1077,7 @@ function Step-Air([double]$dt) {
 # ------------------------------------------------------------- the features --
 
 # Each file adds its own state, functions and menu; Tick-Features and Add-FeatureMenus call them.
-foreach ($f in @('settings', 'props', 'events', 'tracker', 'pomodoro', 'reminders', 'nudges', 'calendar', 'google', 'game', 'world', 'ask', 'editor', 'hub')) {
+foreach ($f in @('settings', 'props', 'character', 'events', 'tracker', 'pomodoro', 'reminders', 'nudges', 'calendar', 'google', 'game', 'world', 'ask', 'editor', 'hub')) {
   . (Join-Path $PSScriptRoot "features\$f.ps1")
 }
 
@@ -1319,8 +1330,18 @@ function Build-Menu {
   Add-TrickMenu $acts
   [void]$menu.Items.Add($acts)
 
+  $who = [Windows.Controls.MenuItem]::new()
+  $who.Header = 'Character'
+  foreach ($k in $CHARACTERS.Keys) {
+    $item = Menu-Item $CHARACTERS[$k] { param($sender) Choose-Character $sender.Tag } ($CHAR.key -eq $k)
+    $item.Tag = $k
+    [void]$who.Items.Add($item)
+  }
+  [void]$menu.Items.Add($who)
+
   $wardrobe = [Windows.Controls.MenuItem]::new()
   $wardrobe.Header = 'Outfit'
+  $wardrobe.IsEnabled = -not $FIGURE.sprite
   [void]$wardrobe.Items.Add((Menu-Item 'Surprise me daily' { Wear-Outfit 'daily' $true; Show-Off } ($S.outfitChoice -eq 'daily')))
   [void]$wardrobe.Items.Add((Menu-Item 'No outfit' { Wear-Outfit 'none' $true; Say 'Au naturel 🦀' 2 } ($S.outfitChoice -eq 'none')))
   [void]$wardrobe.Items.Add([Windows.Controls.Separator]::new())

@@ -44,6 +44,7 @@ function Show-Prop([string]$key) {
   if ($key -and $PROPS.ContainsKey($key)) {
     foreach ($p in $PROPS[$key]) { [void]$wearProp.Children.Add((New-Piece $p)) }
   }
+  Fit-Prop
 }
 
 # A small heads-up beside Clawd: pomodoro, context, level, open sessions.
@@ -87,7 +88,7 @@ function Tick-Props([double]$dt, [double]$now) {
     if ($text) {
       $hudText.Text = $text
       $hudText.Visibility = 'Visible'
-      [Windows.Controls.Canvas]::SetTop($hudText, $SPRITE_Y - 14 * $HUDSTATE.lines.Count)
+      [Windows.Controls.Canvas]::SetTop($hudText, $SPRITE_Y + $ART_H - $FIGURE.height - 14 * $HUDSTATE.lines.Count)
     } else { $hudText.Visibility = 'Collapsed' }
   }
 }
