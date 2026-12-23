@@ -279,7 +279,7 @@ function Add-SettingsMenu($parent) {
   [void]$m.Items.Add([Windows.Controls.Separator]::new())
   [void]$m.Items.Add((Setting-Item 'Sound cues' 'sound'))
   [void]$m.Items.Add((Setting-Item 'Read alerts aloud' 'tts'))
-  [void]$m.Items.Add((Setting-Item 'Meeting alerts (Outlook)' 'meetings'))
+  [void]$m.Items.Add((Setting-Item 'Meeting alerts' 'meetings'))
   [void]$m.Items.Add((Setting-Item 'Weather' 'weather'))
   [void]$m.Items.Add((Setting-Item 'Holiday outfits' 'seasonal'))
   [void]$m.Items.Add((Setting-Item 'Sit on windows' 'perch'))

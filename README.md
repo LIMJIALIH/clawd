@@ -134,7 +134,9 @@ terminals you have open.
 - **Pomodoros, reminders and nudges:** for example "remind me in 20m to stand up" or "at 15:30
   standup". There are eye, water and posture nudges, a stretch break every 50 minutes, and
   quiet hours.
-- **Outlook meetings:** if Outlook is running, Clawd waves 5 minutes before each appointment.
+- **Meetings:** sign in with Google in the hub's Focus tab to see today's meetings. Clawd waves
+  5 minutes before each one. Without Google, Clawd uses Outlook if it is running.
+  See [Google Calendar](#google-calendar).
 - **Productivity tracking:** active and idle time, which kind of app is in front, and Claude
   activity per project. Clawd shows a daily summary toast.
 - **Game:** XP and levels from real work, a daily streak, achievements, outfits (including
@@ -160,19 +162,36 @@ variable). The pet and the plugin share this file.
 | `quietFrom` / `quietTo` | `"22:00"` / `"08:00"` | Quiet hours |
 | `pomodoroWork` / `pomodoroBreak` / `pomodoroLong` | `25` / `5` / `15` | Pomodoro minutes |
 | `nudgeEyes` / `nudgeWater` / `nudgePosture` | `20` / `60` / `45` | Minutes between nudges. `0` turns a nudge off |
-| `meetings`, `seasonal`, `perch`, `autoHide` | `true` | Outlook alerts, seasonal outfits, sitting on windows, hiding for fullscreen apps |
+| `meetings`, `seasonal`, `perch`, `autoHide` | `true` | Meeting alerts, seasonal outfits, sitting on windows, hiding for fullscreen apps |
 | `scale` / `opacity` | `1.0` | Clawd's size and see-through |
 | `startWithWindows` | `false` | Start Clawd at login, without Claude Code |
 
 The weather comes from [Open-Meteo](https://open-meteo.com/). No request is made until you set
 a location.
 
+## Google Calendar
+
+Signing in needs an OAuth client of your own, once:
+
+1. In the [Google Cloud console](https://console.cloud.google.com/), create a project and enable the
+   **Google Calendar API**.
+2. Set up the OAuth consent screen (**Google Auth Platform**). With a Google Workspace account,
+   choose **Internal**. Otherwise choose **External** and add yourself as a test user.
+3. Under **Clients**, create a client of type **Desktop app** and download its JSON.
+4. Right-click Clawd, open **Focus**, press **Sign in with Google** and choose that file. Your browser
+   opens for the sign-in.
+
+Clawd reads today's events from your primary calendar, every 5 minutes, and can't change them. While
+an **External** app is in testing, Google ends the sign-in after 7 days, and Clawd asks you to sign in
+again. **Sign out** revokes the access.
+
 ## Privacy
 
 Everything Clawd records stays on your machine, in `~/.claude/clawd-pet/`. The tracker keeps
 process names and seconds. It keeps window titles only if you turn on `trackTitles`. You can
 pause tracking from the hub or the panel. The only network requests are the weather (when a
-location is set) and the Haiku answers you ask for.
+location is set), Google Calendar (when you sign in) and the Haiku answers you ask for. The Google
+login is kept in `google.dat`, encrypted for your Windows user.
 
 ## Uninstall
 

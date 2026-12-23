@@ -1,6 +1,7 @@
 ﻿# ------------------------------------------------------------- the meetings --
-# Today's Outlook appointments, read through COM every 5 minutes. Clawd waves 5 minutes before
-# each. No Outlook (or no permission) and this quietly does nothing.
+# Today's meetings, read every 5 minutes: from Google Calendar once signed in (google.ps1), else
+# from a running Outlook through COM. Clawd waves 5 minutes before each. With neither, this
+# quietly does nothing.
 
 $CAL = @{ since = 300.0; items = @(); warned = @{}; ok = $true }
 
@@ -26,10 +27,17 @@ function Read-Calendar {
   return $found
 }
 
+# Google answers later, through Tick-Google; Outlook right away.
+function Refresh-Calendar {
+  $CAL.since = 0
+  if (Is-GoogleOn) { Start-GoogleFetch } else { $CAL.items = @(Read-Calendar) }
+}
+
 function Tick-Calendar([double]$dt) {
+  Tick-Google
   if (-not $SET.meetings) { return }
   $CAL.since += $dt
-  if ($CAL.since -ge 300) { $CAL.since = 0; $CAL.items = @(Read-Calendar) }
+  if ($CAL.since -ge 300) { Refresh-Calendar }
   $now = Get-Date
   foreach ($m in $CAL.items) {
     $mins = ($m.start - $now).TotalMinutes
@@ -53,7 +61,8 @@ function Add-CalendarMenu($parent) {
   $m.Header = 'Today''s meetings 📅'
   $upcoming = @($CAL.items | Where-Object { $_.start -gt (Get-Date) })
   if (-not $upcoming.Count) {
-    $none = Menu-Item 'Nothing coming up (from Outlook)' { }
+    $from = 'Outlook'; if (Is-GoogleOn) { $from = 'Google' }
+    $none = Menu-Item "Nothing coming up (from $from)" { }
     $none.IsEnabled = $false
     [void]$m.Items.Add($none)
   }
@@ -62,5 +71,8 @@ function Add-CalendarMenu($parent) {
     $i.IsEnabled = $false
     [void]$m.Items.Add($i)
   }
+  [void]$m.Items.Add([Windows.Controls.Separator]::new())
+  if (Is-GoogleOn) { [void]$m.Items.Add((Menu-Item 'Sign out of Google' { Disconnect-Google })) }
+  else { [void]$m.Items.Add((Menu-Item 'Sign in with Google...' { Connect-Google })) }
   [void]$parent.Items.Add($m)
 }

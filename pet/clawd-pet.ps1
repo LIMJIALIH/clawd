@@ -1066,7 +1066,7 @@ function Step-Air([double]$dt) {
 # ------------------------------------------------------------- the features --
 
 # Each file adds its own state, functions and menu; Tick-Features and Add-FeatureMenus call them.
-foreach ($f in @('settings', 'props', 'events', 'tracker', 'pomodoro', 'reminders', 'nudges', 'calendar', 'game', 'world', 'ask', 'editor', 'hub')) {
+foreach ($f in @('settings', 'props', 'events', 'tracker', 'pomodoro', 'reminders', 'nudges', 'calendar', 'google', 'game', 'world', 'ask', 'editor', 'hub')) {
   . (Join-Path $PSScriptRoot "features\$f.ps1")
 }
 

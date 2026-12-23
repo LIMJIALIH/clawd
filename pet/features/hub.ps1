@@ -368,8 +368,25 @@ function Hub-Focus {
   if ($SET.meetings) {
     $calCard = Hub-Card 'Meetings today'
     $next = @($CAL.items | Where-Object { $_.start -gt (Get-Date) })
-    if (-not $next.Count) { [void](Hub-Text $calCard 'Nothing coming up (from Outlook).' '#9C95B3' 12) }
-    foreach ($a in $next) { [void](Hub-Text $calCard "$($a.start.ToString('HH:mm'))  $($a.subject)") }
+    $on = Is-GoogleOn
+    if ($next.Count) { foreach ($a in $next) { [void](Hub-Text $calCard "$($a.start.ToString('HH:mm'))  $($a.subject)") } }
+    elseif ($on) { [void](Hub-Text $calCard 'Nothing more today. 🎉' '#9C95B3' 12) }
+    else { [void](Hub-Text $calCard 'Connect your Google Calendar to see today''s meetings here.' '#9C95B3' 12) }
+    if ($GOOGLE.error) { [void](Hub-Text $calCard $GOOGLE.error '#E8957A' 11.5) }
+    if ($on -and $GOOGLE.login.account) { [void](Hub-Text $calCard $GOOGLE.login.account '#8E86A8' 11) }
+    $row = Hub-Wrap $calCard
+    if (Is-GoogleSigningIn) {
+      [void](Hub-Text $row 'Waiting for your browser…' '#9C95B3' 12)
+      [void](Hub-Button $row 'Cancel' { Stop-GoogleJob })
+    } elseif ($on) {
+      [void](Hub-Button $row '🔄 Refresh' { Refresh-Calendar })
+      [void](Hub-Button $row 'Sign out' { Disconnect-Google })
+    } else {
+      [void](Hub-Button $row '🔑 Sign in with Google' { Connect-Google } 'Accent' $null $true $true)
+      # Signing in needs a client file once; see the README.
+      if (-not $GOOGLE.login) { [void](Hub-Button $row 'Get a client file' { Start-Process $GOOGLE.console } 'Chip' $null $true $true) }
+      else { [void](Hub-Button $row 'Change client file' { [void](Choose-GoogleClient) } 'Chip' $null $true $true) }
+    }
   }
 }
 
@@ -432,7 +449,7 @@ function Hub-Setup {
   Hub-Switch $me '🗔 Sit on windows' 'perch' ([bool]$SET.perch)
   Hub-Switch $me '🎃 Holiday outfits' 'seasonal' ([bool]$SET.seasonal)
   Hub-Switch $me '🌦 Weather' 'weather' ([bool]$SET.weather)
-  Hub-Switch $me '📅 Meeting alerts (Outlook)' 'meetings' ([bool]$SET.meetings)
+  Hub-Switch $me '📅 Meeting alerts' 'meetings' ([bool]$SET.meetings)
   Hub-Switch $me '🎬 Hide during fullscreen apps' 'autoHide' ([bool]$SET.autoHide)
   Hub-Switch $me '🚀 Start with Windows' 'startup' ([IO.File]::Exists($StartupLink))
 
