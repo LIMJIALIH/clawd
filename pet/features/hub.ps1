@@ -369,7 +369,7 @@ function Hub-Focus {
     $calCard = Hub-Card 'Meetings today'
     $next = @($CAL.items | Where-Object { $_.start -gt (Get-Date) })
     $on = Is-GoogleOn
-    if ($next.Count) { foreach ($a in $next) { [void](Hub-Text $calCard "$($a.start.ToString('HH:mm'))  $($a.subject)") } }
+    if ($next.Count) { foreach ($a in $next) { [void](Hub-Text $calCard (Meeting-Label $a)) } }
     elseif ($on) { [void](Hub-Text $calCard 'Nothing more today. 🎉' '#9C95B3' 12) }
     else { [void](Hub-Text $calCard 'Connect your Google Calendar to see today''s meetings here.' '#9C95B3' 12) }
     if ($GOOGLE.error) { [void](Hub-Text $calCard $GOOGLE.error '#E8957A' 11.5) }

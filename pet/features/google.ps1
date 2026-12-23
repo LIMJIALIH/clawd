@@ -143,7 +143,7 @@ try {
     $access = [string]$t.access_token; $seconds = [int]$t.expires_in
   }
   $now = [DateTimeOffset]::Now
-  $end = [DateTimeOffset]::new([DateTime]::Today.AddDays(1))
+  $end = [DateTimeOffset]::new($a.until)
   $url = $a.events + '?singleEvents=true&orderBy=startTime&maxResults=50' +
     '&timeMin=' + [Uri]::EscapeDataString($now.ToString('yyyy-MM-ddTHH:mm:sszzz', [Globalization.CultureInfo]::InvariantCulture)) +
     '&timeMax=' + [Uri]::EscapeDataString($end.ToString('yyyy-MM-ddTHH:mm:sszzz', [Globalization.CultureInfo]::InvariantCulture))
@@ -223,7 +223,7 @@ function Start-GoogleFetch {
   $access = ''; if ((Get-Date) -lt $GOOGLE.accessUntil) { $access = $GOOGLE.access }
   Start-GoogleJob 'fetch' $GOOGLE_FETCH @{
     access = $access; refresh = $GOOGLE.login.refresh; clientId = $GOOGLE.login.clientId; clientSecret = $GOOGLE.login.clientSecret
-    token = $GOOGLE.token; events = $GOOGLE.events
+    token = $GOOGLE.token; events = $GOOGLE.events; until = (Calendar-Until (Get-Date))
   }
 }
 

@@ -5,6 +5,20 @@
 
 $CAL = @{ since = 300.0; items = @(); warned = @{}; ok = $true }
 
+# How far ahead to look: the rest of today, and late in the evening an hour past midnight, so a
+# meeting early in the new day still gets its alert.
+function Calendar-Until([DateTime]$now) {
+  $midnight = $now.Date.AddDays(1)
+  $soon = $now.AddHours(1)
+  if ($soon -gt $midnight) { return $soon }
+  return $midnight
+}
+
+function Meeting-Label($m) {
+  $day = ''; if ($m.start.Date -gt (Get-Date).Date) { $day = 'Tomorrow ' }
+  return "$day$($m.start.ToString('HH:mm'))  $($m.subject)"
+}
+
 function Read-Calendar {
   $outlook = $null
   try {
@@ -16,7 +30,7 @@ function Read-Calendar {
     $items = $outlook.Session.GetDefaultFolder(9).Items
     $items.IncludeRecurrences = $true
     $items.Sort('[Start]')
-    $from = (Get-Date).ToString('g'); $to = (Get-Date).Date.AddDays(1).ToString('g')
+    $from = (Get-Date).ToString('g'); $to = (Calendar-Until (Get-Date)).ToString('g')
     $today = $items.Restrict("[Start] >= '$from' AND [Start] < '$to'")
     foreach ($a in $today) {
       if ($a.AllDayEvent) { continue }
@@ -67,7 +81,7 @@ function Add-CalendarMenu($parent) {
     [void]$m.Items.Add($none)
   }
   foreach ($a in $upcoming) {
-    $i = Menu-Item "$($a.start.ToString('HH:mm'))  $($a.subject)" { }
+    $i = Menu-Item (Meeting-Label $a) { }
     $i.IsEnabled = $false
     [void]$m.Items.Add($i)
   }

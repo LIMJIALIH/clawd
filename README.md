@@ -181,7 +181,8 @@ Signing in needs an OAuth client of your own, once:
 4. Right-click Clawd, open **Focus**, press **Sign in with Google** and choose that file. Your browser
    opens for the sign-in.
 
-Clawd reads today's events from your primary calendar, every 5 minutes, and can't change them. While
+Clawd reads today's events (and late in the evening, the first ones after midnight) from your
+primary calendar, every 5 minutes, and can't change them. While
 an **External** app is in testing, Google ends the sign-in after 7 days, and Clawd asks you to sign in
 again. **Sign out** revokes the access.
 
