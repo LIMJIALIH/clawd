@@ -6,9 +6,9 @@ $ASK = @{ last = '' }
 $ClipFile = Join-Path $petDir 'clip.txt'
 
 function Ask-Claude {
-  $q = Show-Input 'Ask Clawd' 'Ask a quick question (Haiku answers in a sentence or three):'
+  $q = Show-Input "Ask $($FIGURE.name)" 'Ask a quick question (Haiku answers in a sentence or three):'
   if (-not $q) { return }
-  if (-not (Is-Connected)) { Say 'Open Claude Code first, then ask me! 🦀' 4 $true; return }
+  if (-not (Is-Connected)) { Say 'Open Claude Code first, then ask me!' 4 $true; return }
   Send "ask $($q -replace '\s+', ' ')"
   Float '?' $ORANGE 18 1.2
 }
@@ -20,7 +20,7 @@ function Clip-Text {
 function Clipboard-Ask([string]$mode) {
   $text = Clip-Text
   if (-not $text.Trim()) { Say 'The clipboard is empty.' 2 $true; return }
-  if (-not (Is-Connected)) { Say 'Open Claude Code first, then ask me! 🦀' 4 $true; return }
+  if (-not (Is-Connected)) { Say 'Open Claude Code first, then ask me!' 4 $true; return }
   try { [IO.File]::WriteAllText($ClipFile, $text) } catch { return }
   Hold-Prop 'read' 8
   Send "clip $mode"
@@ -46,7 +46,7 @@ function Clipboard-Trim {
 
 function Add-ClaudeMenu($menu, [bool]$live) {
   $m = [Windows.Controls.MenuItem]::new(); $m.Header = 'Claude'
-  foreach ($r in @(@('New session (/clear)', 'new'), @('Open Clawd panel', 'panel'))) {
+  foreach ($r in @(@('New session (/clear)', 'new'), @("Open $($FIGURE.name)'s panel", 'panel'))) {
     $i = Menu-Item $r[0] { param($sender) Send "run $($sender.Tag)"; Say 'On it!' 2 }
     $i.Tag = $r[1]; $i.IsEnabled = $live
     [void]$m.Items.Add($i)
@@ -141,7 +141,7 @@ function Run-SelfTest {
     'characters' = {
       # Every character in every situation, pictured next to the state file.
       $was = $SET.character; $keep = @{}; foreach ($k in 'action', 'sky', 'air', 'dragging', 'vy', 'mood', 't', 'phase', 'dur', 'face') { $keep[$k] = $S[$k] }
-      $shots = @('idle', 'walk', 'run', 'sleep', 'wave', 'shake', 'sit', 'type', 'drag', 'hop', 'fly', 'jetpack', 'parachute', 'balloon')
+      $shots = @('idle', 'walk', 'run', 'sleep', 'wave', 'shake', 'sit', 'type', 'drag', 'hop', 'fly')
       foreach ($key in $CHARACTERS.Keys) {
         $SET.character = $key; Apply-Character
         $strip = [Windows.Media.DrawingVisual]::new(); $dc = $strip.RenderOpen()
@@ -168,6 +168,25 @@ function Run-SelfTest {
       $SET.character = 'nobody'; Apply-Character; $fallback = $CHAR.key
       $SET.character = $was; Apply-Character
       "$($CHARACTERS.Count) characters, last '$loaded', unknown falls back to '$fallback', now '$($CHAR.key)'"
+    }
+    'no gadgets' = {
+      # Whatever is asked for or picked at random, a sprite character stays off the gadgets and walls.
+      if (-not $FIGURE.sprite) { return 'skipped: not a sprite' }
+      function Choose-FeatureIdle { return $false }
+      $keep = @{}; foreach ($k in 'action', 'sky', 'air', 'x', 'y', 'vx', 'vy', 't', 'dur', 'target', 'face', 'focus', 'wantClimb') { $keep[$k] = $S[$k] }
+      $seen = @{}
+      $S.focus = $false
+      foreach ($i in 1..300) { $S.sky = $false; $S.air = $false; Choose-Idle; $seen[$S.action] = 1 }
+      foreach ($k in 'jetpack', 'parachute', 'balloon') { Start-Sky $k; $seen[$S.action] = 1 }
+      $S.sky = $false; $S.air = $false
+      foreach ($i in 1..40) { $S.x = $S.left; $S.target = $S.left; $S.wantClimb = $true; Start-Action 'run' 15; Step-Ground 0.03 1; $seen[$S.action] = 1 }
+      foreach ($k in $keep.Keys) { $S[$k] = $keep[$k] }
+      Build-Menu
+      $names = @($HUB_TRICKS.Keys | Where-Object { Hub-HasTrick $_ })
+      foreach ($m in $menu.Items) { $names += [string]$m.Header; foreach ($n in $m.Items) { $names += [string]$n.Header } }
+      $bad = @(@($seen.Keys) + $names | Where-Object { $_ -match 'jetpack|parachute|balloon|climb|hang' })
+      if ($bad.Count) { throw "still there: $($bad -join ', ')" }
+      "none among $($seen.Count) actions ($(@($seen.Keys | Sort-Object) -join ' ')) and $($names.Count) menu entries"
     }
     'hub' = {
       Open-Hub; $n = 0

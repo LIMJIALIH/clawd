@@ -15,8 +15,8 @@ $SETTING_DEFAULTS = [ordered]@{
   # Minutes between nudges; 0 turns one off.
   nudgeEyes = 20; nudgeWater = 60; nudgePosture = 45
   meetings = $true; seasonal = $true; perch = $true; autoHide = $true
-  # Who is on the desktop: clawd or pomu (features\character.ps1).
-  character = 'clawd'
+  # Who is on the desktop: pomu (features\character.ps1).
+  character = 'pomu'
   scale = 1.0; opacity = 1.0; startWithWindows = $false
 }
 $SET = @{}

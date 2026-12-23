@@ -141,8 +141,9 @@ terminals you have open.
   activity per project. Clawd shows a daily summary toast.
 - **Game:** XP and levels from real work, a daily streak, achievements, outfits (including
   ones you paint yourself) and two mini games.
-- **Characters:** Clawd the crab, or Pomu, an animated storm-cloud sprite. Pick one in the hub's Style
-  tab. The outfits only fit Clawd.
+- **Pomu:** the pet on your desktop for now, an animated storm-cloud sprite. Clawd the crab, the
+  outfits, the parachute, the balloon, the jetpack and the wall climbing are put away. To bring the
+  crab back, add `clawd` to `$CHARACTERS` in `pet/features/character.ps1`.
 - **Desktop life:** Clawd sits on windows, chases a ball, follows the seasons and the weather,
   works across multiple monitors, and steps out of the way of fullscreen apps.
 
@@ -165,7 +166,7 @@ variable). The pet and the plugin share this file.
 | `pomodoroWork` / `pomodoroBreak` / `pomodoroLong` | `25` / `5` / `15` | Pomodoro minutes |
 | `nudgeEyes` / `nudgeWater` / `nudgePosture` | `20` / `60` / `45` | Minutes between nudges. `0` turns a nudge off |
 | `meetings`, `seasonal`, `perch`, `autoHide` | `true` | Meeting alerts, seasonal outfits, sitting on windows, hiding for fullscreen apps |
-| `character` | `"clawd"` | Who is on the desktop: `clawd` or `pomu` |
+| `character` | `"pomu"` | Who is on the desktop. Only `pomu` for now |
 | `scale` / `opacity` | `1.0` | Clawd's size and see-through |
 | `startWithWindows` | `false` | Start Clawd at login, without Claude Code |
 

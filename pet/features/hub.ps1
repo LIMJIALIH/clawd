@@ -144,7 +144,7 @@ $HUB_XAML = @'
         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
         <Button x:Name="MoreBtn" Style="{StaticResource Ghost}" Content="⋯ Full menu" HorizontalAlignment="Left" ToolTip="Every option, as a menu (also Shift+right-click)"/>
         <Button x:Name="NapBtn" Grid.Column="1" Style="{StaticResource Ghost}" Content="🙈 Hide 1h"/>
-        <Button x:Name="ByeBtn" Grid.Column="2" Style="{StaticResource Ghost}" Content="👋 Bye" ToolTip="Close Clawd (/clawd brings them back)"/>
+        <Button x:Name="ByeBtn" Grid.Column="2" Style="{StaticResource Ghost}" Content="👋 Bye" ToolTip="Put your pet away (/clawd brings them back)"/>
       </Grid>
     </StackPanel>
   </Border>
@@ -171,6 +171,10 @@ $HUB_TRICKS = [ordered]@{
   '⚽ Ball' = { Throw-Ball }
   '🗔 Sit on window' = { if ((Start-Perch) -ne $true) { Say 'No window to sit on here 🤷' 2 $true } }
   '📍 Come here' = { $c = Cursor-Dip; $S.x = [Math]::Max($S.left, [Math]::Min($S.right, $c.X)); $S.y = $c.Y - 40; $S.vx = 0; $S.vy = 0; $S.air = $true; Say 'Here I am!' 2 }
+}
+# The gadgets and the wall climbing are Clawd's; a sprite character has no art for them.
+function Hub-HasTrick([string]$label) {
+  return -not ($FIGURE.sprite -and $label -match 'Parachute|Balloon|Jetpack|Climb')
 }
 $HUB_NUDGES = [ordered]@{ nudgeEyes = @('👀 Eye breaks, every 20 min', 20); nudgeWater = @('💧 Water, every hour', 60); nudgePosture = @('🧍 Posture, every 45 min', 45) }
 
@@ -314,7 +318,7 @@ function Hub-Home {
   }
   [void](Hub-Button $row '{ } Format JSON' { Clipboard-FormatJson })
   [void](Hub-Button $row '✂ Trim' { Clipboard-Trim })
-  [void](Hub-Text $askCard 'Tip: drop a file on Clawd for a summary.' '#8E86A8' 11)
+  [void](Hub-Text $askCard "Tip: drop a file on $($FIGURE.name) for a summary." '#8E86A8' 11)
 }
 
 function Hub-PomoClock {
@@ -391,7 +395,7 @@ function Hub-Focus {
 }
 
 function Hub-Play {
-  $me = Hub-Card 'Clawd'
+  $me = Hub-Card $FIGURE.name
   Hub-Meter $me '🍤 Full' $GAME.hunger '#E8957A'
   Hub-Meter $me '💛 Happy' $GAME.happy '#F2C46D'
   $row = Hub-Wrap $me
@@ -399,7 +403,7 @@ function Hub-Play {
 
   $tricks = Hub-Card 'Tricks'
   $row = Hub-Wrap $tricks
-  foreach ($t in $HUB_TRICKS.Keys) { [void](Hub-Button $row $t $HUB_TRICKS[$t]) }
+  foreach ($t in $HUB_TRICKS.Keys) { if (Hub-HasTrick $t) { [void](Hub-Button $row $t $HUB_TRICKS[$t]) } }
 
   $games = Hub-Card 'Games'
   $row = Hub-Wrap $games
@@ -450,11 +454,11 @@ function Hub-Style {
 }
 
 function Hub-Setup {
-  $me = Hub-Card 'Clawd'
+  $me = Hub-Card $FIGURE.name
   Hub-Switch $me '🔊 Sound cues' 'sound' ([bool]$SET.sound)
   Hub-Switch $me '🗣 Read alerts aloud' 'tts' ([bool]$SET.tts)
   Hub-Switch $me '🗔 Sit on windows' 'perch' ([bool]$SET.perch)
-  Hub-Switch $me '🎃 Holiday outfits' 'seasonal' ([bool]$SET.seasonal)
+  if (-not $FIGURE.sprite) { Hub-Switch $me '🎃 Holiday outfits' 'seasonal' ([bool]$SET.seasonal) }
   Hub-Switch $me '🌦 Weather' 'weather' ([bool]$SET.weather)
   Hub-Switch $me '📅 Meeting alerts' 'meetings' ([bool]$SET.meetings)
   Hub-Switch $me '🎬 Hide during fullscreen apps' 'autoHide' ([bool]$SET.autoHide)
@@ -501,7 +505,7 @@ function Refresh-HubLive {
   $from = Xp-For $lvl; $to = Xp-For ($lvl + 1)
   $streak = ''; if ($GAME.streak -ge 1) { $streak = " · 🔥 $($GAME.streak)-day streak" }
   $HUBUI.title.Text = Hub-Greeting
-  $HUBUI.sub.Text = "Clawd · Lv $lvl · $($GAME.xp)/$to XP$streak"
+  $HUBUI.sub.Text = "$($FIGURE.name) · Lv $lvl · $($GAME.xp)/$to XP$streak"
   $width = $HUBUI.xpTrack.ActualWidth; if ($width -le 0) { $width = 312 }
   $HUBUI.xpFill.Width = $width * [Math]::Max(0, [Math]::Min(1, ($GAME.xp - $from) / [Math]::Max(1, $to - $from)))
   $live = Is-Connected
@@ -564,7 +568,11 @@ function Open-Hub {
   $HUBUI.connected = Is-Connected
   foreach ($n in @('Body', 'Scroll', 'Title', 'Sub', 'Status', 'XpFill', 'XpTrack', 'Tabs', 'Shell', 'Head')) { $HUBUI[$n.ToLower()] = $hw.FindName($n) }
 
-  foreach ($k in $HUB_TABS.Keys) {
+  # Nothing to choose under Style: one character, and the outfits are cut for Clawd.
+  $keys = @($HUB_TABS.Keys | Where-Object { $_ -ne 'style' -or $CHARACTERS.Count -gt 1 -or -not $FIGURE.sprite })
+  if ($keys -notcontains $HUBUI.tab) { $HUBUI.tab = 'home' }
+  $HUBUI.tabs.Columns = $keys.Count
+  foreach ($k in $keys) {
     $rb = [Windows.Controls.RadioButton]::new()
     $rb.Content = $HUB_TABS[$k]; $rb.Tag = $k; $rb.GroupName = 'hubTabs'
     $rb.Style = $hw.Resources['Tab']

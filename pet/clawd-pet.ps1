@@ -79,7 +79,7 @@ $WIN_H = 290
 $SPRITE_X = ($WIN_W - $ART_W) / 2
 $SPRITE_Y = $WIN_H - $ART_H - 2
 # The character's height, and whether it is a sprite (features\character.ps1) or Clawd.
-$FIGURE = @{ height = $ART_H; sprite = $false }
+$FIGURE = @{ height = $ART_H; sprite = $false; name = 'Clawd' }
 
 function New-Rect([double]$col, [double]$row, [double]$w, [double]$h, $brush) {
   $r = [Windows.Shapes.Rectangle]::new()
@@ -544,6 +544,8 @@ function Choose-Idle {
   # Something a feature wants to do now and then: chase the ball, sip coffee, sit on a window.
   if ((Choose-FeatureIdle) -eq $true) { return }
   $roll = $rand.Next(100)
+  # A sprite character has no parachute, balloon or jetpack: something else instead.
+  if ($FIGURE.sprite -and $roll -ge 78 -and $roll -lt 92) { $roll = $rand.Next(78) }
   if ($roll -lt 22) { $S.target = $S.left + $rand.NextDouble() * ($S.right - $S.left); Start-Action 'walk' 12 }
   elseif ($roll -lt 32) { Start-Action 'idle' }
   elseif ($roll -lt 39) { Start-Action 'look' 2.4 }
@@ -578,6 +580,8 @@ function Pick-SkyTarget {
 }
 
 function Start-Sky([string]$name) {
+  # A sprite character only flies.
+  if ($FIGURE.sprite) { $name = 'fly' }
   Start-Action $name 3600
   $S.sky = $true; $S.air = $false; $S.vx = 0; $S.vy = 0
   $S.phase = 'go'
@@ -980,7 +984,7 @@ function Step-Ground([double]$dt, [double]$now) {
       $S.x += $S.face * $speed * $dt
       if ($S.x -le $S.left -or $S.x -ge $S.right) {
         $S.x = [Math]::Max($S.left, [Math]::Min($S.right, $S.x))
-        $climb = $S.wantClimb -or $rand.Next(100) -lt 45
+        $climb = -not $FIGURE.sprite -and ($S.wantClimb -or $rand.Next(100) -lt 45)
         $S.wantClimb = $false
         if ($climb) {
           $S.climbTo = $S.y - (80 + $rand.Next(220))
@@ -1148,7 +1152,7 @@ function Tick {
     $S.sinceOutfit = 0
     if ($S.outfitChoice -eq 'daily' -and (Get-Date -Format 'yyyyMMdd') -ne $S.outfitDay) {
       Wear-Outfit 'daily'
-      Say 'New day, new look! ✨' 3
+      if (-not $FIGURE.sprite) { Say 'New day, new look! ✨' 3 }
     }
   }
 
@@ -1317,16 +1321,18 @@ function Build-Menu {
   [void]$acts.Items.Add((Menu-Item 'Chase my cursor' { Start-Chase }))
   [void]$acts.Items.Add([Windows.Controls.Separator]::new())
   [void]$acts.Items.Add((Menu-Item 'Fly' { Start-Sky 'fly' }))
+  if (-not $FIGURE.sprite) {
   [void]$acts.Items.Add((Menu-Item 'Parachute drop' { Start-Sky 'parachute' }))
   [void]$acts.Items.Add((Menu-Item 'Balloon ride' { Start-Sky 'balloon' }))
   [void]$acts.Items.Add((Menu-Item 'Jetpack' { Start-Sky 'jetpack' }))
+  }
   [void]$acts.Items.Add((Menu-Item 'Teleport' { if (-not $S.air -and -not $S.sky) { Start-Teleport } }))
   [void]$acts.Items.Add((Menu-Item 'Backflip' { if (-not $S.air -and -not $S.sky) { Start-Backflip } }))
-  [void]$acts.Items.Add((Menu-Item 'Climb a wall' {
+  if (-not $FIGURE.sprite) { [void]$acts.Items.Add((Menu-Item 'Climb a wall' {
     $S.wantClimb = $true
     $S.target = $S.right; if ($S.x - $S.left -lt $S.right - $S.x) { $S.target = $S.left }
     Start-Action 'run' 15
-  }))
+  })) }
   Add-TrickMenu $acts
   [void]$menu.Items.Add($acts)
 
@@ -1337,11 +1343,10 @@ function Build-Menu {
     $item.Tag = $k
     [void]$who.Items.Add($item)
   }
-  [void]$menu.Items.Add($who)
+  if ($CHARACTERS.Count -gt 1) { [void]$menu.Items.Add($who) }
 
   $wardrobe = [Windows.Controls.MenuItem]::new()
   $wardrobe.Header = 'Outfit'
-  $wardrobe.IsEnabled = -not $FIGURE.sprite
   [void]$wardrobe.Items.Add((Menu-Item 'Surprise me daily' { Wear-Outfit 'daily' $true; Show-Off } ($S.outfitChoice -eq 'daily')))
   [void]$wardrobe.Items.Add((Menu-Item 'No outfit' { Wear-Outfit 'none' $true; Say 'Au naturel 🦀' 2 } ($S.outfitChoice -eq 'none')))
   [void]$wardrobe.Items.Add([Windows.Controls.Separator]::new())
@@ -1365,7 +1370,7 @@ function Build-Menu {
   }
   [void]$wardrobe.Items.Add([Windows.Controls.Separator]::new())
   [void]$wardrobe.Items.Add((Menu-Item 'Make an outfit...' { Show-OutfitEditor }))
-  [void]$menu.Items.Add($wardrobe)
+  if (-not $FIGURE.sprite) { [void]$menu.Items.Add($wardrobe) }
   Add-FeatureMenus $menu
   [void]$menu.Items.Add((Menu-Item 'Come here' {
     $c = Cursor-Dip
@@ -1375,7 +1380,7 @@ function Build-Menu {
   }))
   [void]$menu.Items.Add([Windows.Controls.Separator]::new())
   [void]$menu.Items.Add((Menu-Item 'Hide for 1 hour' { Hide-For 60 }))
-  [void]$menu.Items.Add((Menu-Item 'Hide Clawd' { Send 'hide'; $win.Close() }))
+  [void]$menu.Items.Add((Menu-Item "Hide $($FIGURE.name)" { Send 'hide'; $win.Close() }))
 }
 # Right-click opens the hub (features\hub.ps1); Shift+right-click, this full menu.
 $body.ContextMenu = $null
@@ -1407,7 +1412,7 @@ $win.Add_Loaded({
   # CLAWD_PET_OUTFIT=<key> dresses this run without touching the saved pick.
   if ($env:CLAWD_PET_OUTFIT) { Wear-Outfit $env:CLAWD_PET_OUTFIT } else { Wear-Outfit (Read-OutfitChoice) }
   Read-State
-  if (-not $S.speech) { Say 'Hi! I''m Clawd 🦀' 4 }
+  if (-not $S.speech) { Say "Hi! I'm $($FIGURE.name)" 4 }
 })
 
 $win.Add_Closed({

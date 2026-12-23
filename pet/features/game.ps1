@@ -26,7 +26,7 @@ $ACHIEVEMENTS = [ordered]@{
   pomodoro_10 = @{ label = '10 pomodoros'; icon = '🍅' }
   early_bird = @{ label = 'Working before 8am'; icon = '🐦' }
   night_owl = @{ label = 'Working after 11pm'; icon = '🦉' }
-  well_fed = @{ label = 'Fed Clawd 10 times'; icon = '🍤' }
+  well_fed = @{ label = 'Fed your pet 10 times'; icon = '🍤' }
   bug_hunter = @{ label = 'Caught 20 bugs in one game'; icon = '🐛' }
   level_5 = @{ label = 'Reached level 5'; icon = '⭐' }
   level_10 = @{ label = 'Reached level 10'; icon = '🌟' }
@@ -80,9 +80,9 @@ function Add-Xp([int]$n, [string]$why) {
     Confetti 18
     if (-not $S.air -and -not $S.sky) { Start-Backflip }
     $new = @($UNLOCKS.Keys | Where-Object { $UNLOCKS[$_] -eq $after -and $OUTFITS.Contains($_) } | ForEach-Object { $OUTFITS[$_].label })
-    $extra = ''; if ($new.Count) { $extra = " Unlocked: $($new -join ', ')!" }
+    $extra = ''; if ($new.Count -and -not $FIGURE.sprite) { $extra = " Unlocked: $($new -join ', ')!" }
     Say "Level $after! ⭐$extra" 6 $true
-    Send "toast Clawd reached level $after!$extra"
+    Send "toast $($FIGURE.name) reached level $after!$extra"
     if ($after -ge 5) { Award 'level_5' }
     if ($after -ge 10) { Award 'level_10' }
   }
@@ -161,7 +161,7 @@ function Tick-Game([double]$dt) {
   # Hungry or blue: say so, now and then, unless it's a bad time.
   $GAME.askedFood += $dt
   if ($GAME.askedFood -ge 600 -and -not $S.focus -and -not $POMO.phase -and $S.mood -ne 'working') {
-    if ($GAME.hunger -lt 25) { $GAME.askedFood = 0; Say 'I''m hungry... 🍤? (right-click → Clawd → Feed)' 5; Float '🍤' $ORANGE 16 1.6 }
+    if ($GAME.hunger -lt 25) { $GAME.askedFood = 0; Say "I'm hungry... 🍤? (right-click → Play)" 5; Float '🍤' $ORANGE 16 1.6 }
     elseif ($GAME.happy -lt 25) { $GAME.askedFood = 0; Say 'Pet me? 🥺' 4 }
   }
   Tick-Tag $dt
@@ -279,7 +279,7 @@ function End-BugGame([int]$score) {
 function Add-GameMenu($parent) {
   $m = [Windows.Controls.MenuItem]::new()
   $lvl = Level-Of $GAME.xp
-  $m.Header = "Clawd ⭐ Lv $lvl"
+  $m.Header = "$($FIGURE.name) ⭐ Lv $lvl"
   $info = Menu-Item ("XP {0}/{1} · 🍤 {2:N0}% · 💛 {3:N0}% · 🔥 {4}" -f $GAME.xp, (Xp-For ($lvl + 1)), $GAME.hunger, $GAME.happy, $GAME.streak) { }
   $info.IsEnabled = $false
   [void]$m.Items.Add($info)

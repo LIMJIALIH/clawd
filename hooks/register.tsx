@@ -4,10 +4,10 @@ import type { EngineInterface, Register } from 'claude-code'
 import type { Mood } from '../types'
 
 const PANE = 'clawd'
-const TITLE = 'Clawd'
+const TITLE = 'Pomu'
 
 const mood = atom({ plugin: 'clawd', key: 'mood' } as const, 'idle')
-const speech = atom({ plugin: 'clawd', key: 'speech' } as const, 'Hi! I\'m Clawd 🦀')
+const speech = atom({ plugin: 'clawd', key: 'speech' } as const, 'Hi! I\'m Pomu ☁')
 const model = atom({ plugin: 'clawd', key: 'model' } as const, '')
 const contextPercent = atom({ plugin: 'clawd', key: 'contextPercent' } as const, null)
 const isBreakDue = atom({ plugin: 'clawd', key: 'isBreakDue' } as const, false)
@@ -72,15 +72,15 @@ const DEFAULT_SETTINGS: Settings = {
 }
 
 const LINES = {
-  greet: ['Hi! I\'m Clawd 🦀', 'Ready when you are!', 'Let\'s build something.'],
+  greet: ['Hi! I\'m Pomu ☁', 'Ready when you are!', 'Let\'s build something.'],
   submit: ['On it!', 'Ooh, a new task!', 'Let\'s go!', 'Thinking cap on.'],
   done: ['Done! ✨', 'All yours.', 'That went well!', 'Nice one.'],
   error: ['Uh oh, an error.', 'Hmm, that failed.', 'Oops. Retrying?'],
-  pet: ['Hehe, thanks!', '*happy clicking*', 'You\'re the best!', '🦀💛'],
+  pet: ['Hehe, thanks!', '*happy clicking*', 'You\'re the best!', '💛'],
   sleepy: ['zzz...', 'Just resting my eyes...'],
 }
 
-const ASK_SYSTEM = 'You are Clawd, a tiny crab who lives on a developer\'s desktop. '
+const ASK_SYSTEM = 'You are Pomu, a cheerful little storm-cloud creature who lives on a developer\'s desktop. '
   + 'Answer in at most three short sentences, plain text, no markdown.'
 
 const pick = (lines: readonly string[]) => lines[Math.floor(Math.random() * lines.length)] ?? ''
@@ -432,7 +432,7 @@ async function statsReport($: EngineInterface, span: string) {
     rows.push(`${day}: ${todayLine(s)}`)
   }
   if (!rows.length) {
-    return 'No activity tracked yet. Clawd adds it up once the desktop pet is running.'
+    return 'No activity tracked yet. Pomu adds it up once the desktop pet is running.'
   }
   const top = Object.entries(projects).sort((a, b) => b[1] - a[1]).slice(0, 5)
     .map(([name, min]) => `  ${name}: ${hours(min)}`)
@@ -543,7 +543,7 @@ async function tick($: EngineInterface) {
     await update($, mood, () => 'break')
     await update($, speech, () => 'Time to stretch & drink water 💧')
     await syncPet($)
-    $.ui.toast('Clawd: time to stretch & drink water 💧')
+    $.ui.toast('Pomu: time to stretch & drink water 💧')
 
     return
   }
@@ -632,7 +632,7 @@ async function onClipboard($: EngineInterface, mode: string) {
 async function toastSummary($: EngineInterface) {
   const line = todayLine(await readJson<Stats>($, 'stats.json'))
   if (line) {
-    $.ui.toast(`Clawd's day: ${line}`)
+    $.ui.toast(`Pomu's day: ${line}`)
   }
 }
 
@@ -653,7 +653,7 @@ async function onPetLine($: EngineInterface, line: string) {
       await compact($)
       break
     case 'hide':
-      $.ui.toast('Clawd went to hide. /clawd brings them back.')
+      $.ui.toast('Pomu went to hide. /clawd brings them back.')
       await sleep($)
       break
     case 'ask':
@@ -674,7 +674,7 @@ async function onPetLine($: EngineInterface, line: string) {
       break
     }
     case 'toast':
-      if (arg) $.ui.toast(`Clawd: ${arg}`)
+      if (arg) $.ui.toast(`Pomu: ${arg}`)
       break
     case 'speak':
       if (arg && (await readSettings($)).tts) await $.audio.speak(arg)
@@ -727,7 +727,7 @@ async function startPet($: EngineInterface) {
     }
     const { code } = await stream.result
     if (code !== 0 && pet === stream && errors) {
-      $.ui.toast(`Clawd's desktop pet stopped: ${errors.trim().split(/\r?\n/)[0]}`)
+      $.ui.toast(`Pomu's desktop pet stopped: ${errors.trim().split(/\r?\n/)[0]}`)
     }
   } catch {
     // Closed by stopPet or the module unloading.
@@ -820,7 +820,7 @@ export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     await $.command.register({
       name: 'clawd',
-      description: 'Clawd, your desktop coding buddy (args: hide, pet, panel, stats [week], focus, pomodoro)',
+      description: 'Pomu, your desktop coding buddy (args: hide, pet, panel, stats [week], focus, pomodoro)',
     })
 
     // Clawd stays off until /clawd. Already called, say before a /clear: carry on in the new session.
@@ -854,7 +854,7 @@ export const register: Register = on => {
       await sleep($)
       await $.ui.close({ id: PANE })
 
-      return { text: 'Clawd is hiding. /clawd to bring them back.' }
+      return { text: 'Pomu is hiding. /clawd to bring them back.' }
     }
     if (arg === 'panel') {
       if (!isAwake) {
@@ -863,11 +863,11 @@ export const register: Register = on => {
         await refreshModel($)
         await refreshUsage($)
         await refreshToday($)
-        await update($, speech, () => 'Hi! I\'m Clawd 🦀')
+        await update($, speech, () => 'Hi! I\'m Pomu ☁')
       }
       await $.ui.open({ id: PANE, title: TITLE })
 
-      return { text: 'Clawd\'s control panel is open.' }
+      return { text: 'Pomu\'s control panel is open.' }
     }
     if (arg === 'stats') {
       return { text: await statsReport($, rest) }
@@ -876,7 +876,7 @@ export const register: Register = on => {
       await refreshSettings($)
       await toggleFocus($)
 
-      return { text: (await read($, isFocus)) ? 'Focus mode on: Clawd stays quiet.' : 'Focus mode off.' }
+      return { text: (await read($, isFocus)) ? 'Focus mode on: Pomu stays quiet.' : 'Focus mode off.' }
     }
     if (arg === 'pomodoro') {
       await summon($)
@@ -891,10 +891,10 @@ export const register: Register = on => {
     if (arg === 'pet') {
       await petClawd($)
 
-      return { text: 'You petted Clawd. 🦀' }
+      return { text: 'You petted Pomu. ☁' }
     }
 
-    return { text: 'Clawd is on your desktop! 🦀 Right-click them for the menu; /clawd panel for the control panel.' }
+    return { text: 'Pomu is on your desktop! ☁ Right-click them for the menu; /clawd panel for the control panel.' }
   })
 
   on('prompt.submit', async ($, e, next) => {
@@ -995,8 +995,8 @@ export const register: Register = on => {
 
     return (
       <Box flexDirection="column" paddingX={1}>
-        <Text color="claude">🦀 {await read($, speech)}</Text>
-        {!running && <Text dimColor>Clawd isn't on your desktop: /clawd brings them back.</Text>}
+        <Text color="claude">☁ {await read($, speech)}</Text>
+        {!running && <Text dimColor>Pomu isn't on your desktop: /clawd brings them back.</Text>}
 
         <Box flexDirection="column" marginTop={1}>
           <Text dimColor>Model: {current || '...'}</Text>

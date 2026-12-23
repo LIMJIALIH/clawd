@@ -7,7 +7,7 @@ const PANE = {
   component: 'Pane',
   requestId: 'clawd',
   props: {
-    title: 'Clawd',
+    title: 'Pomu',
     isFocused: false,
     bodyColumns: 30,
     placement: 'dock',

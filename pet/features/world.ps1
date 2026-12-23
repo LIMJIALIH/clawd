@@ -200,7 +200,7 @@ function Show-Clawd {
 function Hide-For([int]$minutes) {
   $S.hiddenUntil = (Get-Date).AddMinutes($minutes)
   Hide-Clawd
-  Send "toast Clawd is hiding for $minutes min. /clawd brings them back sooner."
+  Send "toast $($FIGURE.name) is hiding for $minutes min. /clawd brings them back sooner."
 }
 
 # /clawd: out of hiding, on top, and onto the screen your mouse is on.
@@ -305,7 +305,7 @@ function Add-SettingsMenu($parent) {
   [void]$m.Items.Add($op)
   [void]$m.Items.Add([Windows.Controls.Separator]::new())
   [void]$m.Items.Add((Menu-Item 'Start with Windows' { Set-StartWithWindows (-not [IO.File]::Exists($StartupLink)) } ([IO.File]::Exists($StartupLink))))
-  [void]$m.Items.Add((Menu-Item 'Open Clawd''s folder' { Start-Process explorer.exe $petDir }))
+  [void]$m.Items.Add((Menu-Item "Open $($FIGURE.name)'s folder" { Start-Process explorer.exe $petDir }))
   [void]$parent.Items.Add($m)
 }
 

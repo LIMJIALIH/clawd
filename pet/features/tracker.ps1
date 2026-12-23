@@ -228,7 +228,7 @@ function Tick-Tracker([double]$dt) {
     Save-TrackerState
     $totals = Write-Stats $day
     if ($totals.activeMin -ge 5) {
-      Say "Today: $(Summary-Text $totals) 🦀" 15 $true
+      Say "Today: $(Summary-Text $totals)" 15 $true
       Confetti 8
       Send 'summary'
     }

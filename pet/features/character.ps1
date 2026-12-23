@@ -3,7 +3,8 @@
 # characters\<key>\ (a sheet of 64x64 frames and its timings per animation). A sprite character
 # moves and behaves like Clawd; Draw-Character only picks the animation that fits the moment.
 
-$CHARACTERS = [ordered]@{ clawd = '🦀 Clawd'; pomu = '☁ Pomu' }
+# Who can be picked. Clawd is put away for now: add  clawd = '🦀 Clawd'  here to bring the crab back.
+$CHARACTERS = [ordered]@{ pomu = '☁ Pomu' }
 $CHAR = @{ key = 'clawd'; sheets = @{}; anim = ''; since = 0.0; image = $null }
 
 # Two DIPs a pixel, so a frame is as wide as Clawd; three empty rows under the feet.
@@ -45,7 +46,7 @@ function Load-Character([string]$key) {
 # Shows the character from the settings; one that can't be loaded leaves Clawd there.
 function Apply-Character {
   $key = [string]$SET.character
-  if (-not $CHARACTERS.Contains($key)) { $key = 'clawd' }
+  if (-not $CHARACTERS.Contains($key)) { $key = 'pomu' }
   if ($key -ne 'clawd' -and -not $CHAR.sheets.ContainsKey($key)) {
     try { $CHAR.sheets[$key] = Load-Character $key }
     catch { [Console]::Error.WriteLine("clawd-pet: character $key : $($_.Exception.Message)"); $key = 'clawd' }
@@ -57,6 +58,7 @@ function Apply-Character {
   # Clawd's own parts, and the outfits cut to Clawd's shape.
   foreach ($part in @($torso, $armL, $armR, $eyeL, $eyeR, $wearFront, $wearBack) + $legs) { $part.Visibility = $mine }
   $FIGURE.sprite = $sprite
+  $FIGURE.name = 'Clawd'; if ($sprite) { $FIGURE.name = $CHARACTERS[$key] -replace '^\S+\s', '' }
   $FIGURE.height = $ART_H; if ($sprite) { $FIGURE.height = 57 * $CHAR_PX }
   # Where the mouse catches, and where the wings, the parachute and the balloon hang on.
   $w = $ART_W; $wingIn = 0; $wingRow = 0.4; $lift = 0
@@ -86,11 +88,10 @@ function Fit-Prop {
 # The animation for what is going on.
 function Character-Anim([string]$action) {
   if ($S.dragging) { return 'dragging' }
-  if ($S.sky) { if ($action -eq 'fly') { return 'happy' }; return 'dragging' }
+  if ($S.sky) { return 'happy' }
   if ($S.air) { if ($S.vy -gt 500 -and $action -ne 'backflip') { return 'dragging' }; return 'happy' }
   switch ($action) {
     'walk' { return 'walking' }
-    'climb' { return 'walking' }
     { $_ -in 'run', 'chase', 'flee' } { return 'running' }
     'sleep' { return 'sleeping' }
     { $_ -in 'sit', 'type', 'look' } { return 'sitting' }
