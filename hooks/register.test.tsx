@@ -86,6 +86,7 @@ test('a Clawd already on the desktop (started at login) is reused, not doubled',
   const { clock } = engine(on, w)
 
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await clawd($, '')
   await clock.settle()
 
   expect(w.spawned.length).toBe(0)
@@ -98,6 +99,7 @@ test('the session\'s end tells the pet Claude is away', async ($, on) => {
   on('session.end', (_, e) => ({ sessionId: e.sessionId }))
 
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await clawd($, '')
   await $.session.end({ reason: 'prompt_input_exit', sessionId: 's1', resume: { id: 's1' } })
 
   const state = JSON.parse(w.written[STATE] ?? '{}')
@@ -105,11 +107,19 @@ test('the session\'s end tells the pet Claude is away', async ($, on) => {
   expect(state.mood).toBe('idle')
 })
 
-test('the session start puts Clawd on the desktop', async ($, on) => {
+test('Clawd stays off until /clawd, which starts one pet', async ($, on) => {
   const w = world()
   const { clock } = engine(on, w)
 
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await submit($, 'hello')
+  await edit($, APP)
+  await clock.advance(60_000)
+
+  expect(w.spawned.length).toBe(0)
+  expect(Object.keys(w.written)).toEqual([])
+
+  await clawd($, '')
   await clock.settle()
 
   expect(w.spawned.length).toBe(1)
@@ -118,11 +128,69 @@ test('the session start puts Clawd on the desktop', async ($, on) => {
   expect(w.spawned[0]).toContain(STATE)
 })
 
+for (const how of ['/clawd hide', 'the pet\'s own Hide', 'a pet closed elsewhere']) {
+  test(`${how} turns Clawd off again`, async ($, on) => {
+    const w = world({ written: { [ALIVE]: '900' } })
+    const { clock } = engine(on, w)
+
+    await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+    await clawd($, '')
+    await clock.advance(1_500)
+    if (how === '/clawd hide') {
+      await clawd($, 'hide')
+      expect(JSON.parse(w.written[STATE] ?? '{}').events.at(-1).kind).toBe('hide')
+    } else if (how === 'a pet closed elsewhere') {
+      delete w.written[ALIVE]
+      await clock.advance(5_000)
+    } else {
+      w.written[COMMANDS] = 'hide\r\n'
+      await clock.advance(1_500)
+    }
+
+    const before = { ...w.written }
+    await submit($, 'hello')
+    await edit($, APP)
+    await clock.advance(60_000)
+    expect(w.written).toEqual(before)
+    expect(w.spawned.length).toBe(0)
+  })
+}
+
+test('stats, the panel and focus leave Clawd off', async ($, on) => {
+  const w = world()
+  const { clock } = engine(on, w)
+
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await clawd($, 'stats')
+  await clawd($, 'panel')
+  await clawd($, 'focus')
+  await clock.settle()
+
+  expect(w.spawned.length).toBe(0)
+  expect(w.written[STATE]).toBeUndefined()
+  expect(JSON.parse(w.written[SETTINGS] ?? '{}').focus).toBe(true)
+})
+
+test('a pomodoro asked of a pet still starting waits until it is up', async ($, on) => {
+  const w = world()
+  const { clock } = engine(on, w)
+  const kinds = () => JSON.parse(w.written[STATE] ?? '{}').events.map((e: { kind: string }) => e.kind)
+
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await clawd($, 'pomodoro')
+  expect(kinds()).not.toContain('pomodoro')
+
+  w.written[ALIVE] = '1000'
+  await clock.advance(1_500)
+  expect(kinds().filter((k: string) => k === 'pomodoro').length).toBe(1)
+})
+
 test('the pet hears what Claude is doing', async ($, on) => {
   const w = world()
   engine(on, w)
 
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await clawd($, '')
   await $.tool.call({ tool: 'Read', file_path: 'C:\\src\\App.java' })
 
   const state = JSON.parse(w.written[STATE] ?? '{}')
@@ -136,6 +204,7 @@ test('the pet\'s right-click menu switches the model', async ($, on) => {
   const { clock } = engine(on, w)
 
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await clawd($, '')
   w.written[COMMANDS] = 'model sonnet\r\n'
   await clock.advance(1_500)
 
@@ -149,6 +218,7 @@ test('the panel\'s model button runs /model and shows the new model', async ($, 
   engine(on, w)
 
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await clawd($, '')
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
   await ui.press({ key: 'model-sonnet' })
 
@@ -161,6 +231,7 @@ test('a full context offers Compact, on every surface', async ($, on) => {
   engine(on, world({ percent: 91 }))
 
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await clawd($, '')
   for (const surface of ['terminal', 'desktop', 'vscode', 'mobile'] as const) {
     const ui = await $.ui.mount({ ...PANE, surface })
     expect(await ui.find({ key: 'compact' })).toBeDefined()
@@ -183,10 +254,11 @@ const submit = ($: Engine, text: string) => $.prompt.submit({ text } as never)
 const edit = ($: Engine, file_path: string) => $.tool.call({ tool: 'Edit', file_path, old_string: 'a', new_string: 'b' })
 
 test('two events in a row both reach the pet, oldest first', async ($, on) => {
-  const w = world()
+  const w = world({ written: { [ALIVE]: '900' } })
   engine(on, w)
 
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await clawd($, '')
   await clawd($, 'pet')
   await clawd($, 'pomodoro')
 
@@ -203,6 +275,7 @@ test('each session counts its own work into its own activity file', async ($, on
   on('session.cwd', () => ({ value: HUB }))
 
   await $.session.start({ cwd: HUB, surface: 'terminal', isInteractive: true })
+  await clawd($, '')
   await submit($, 'fix the bug')
   await edit($, APP)
 
@@ -221,6 +294,7 @@ test('paused tracking writes no activity', async ($, on) => {
   engine(on, w)
 
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await clawd($, '')
   await submit($, 'hello')
 
   expect(activityFiles(w).length).toBe(0)
@@ -232,6 +306,7 @@ test('a tool waiting for approval makes Clawd wave for attention', async ($, on)
   on('tool.check', () => ({ decision: 'ask' as const }))
 
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await clawd($, '')
   await $.tool.check({ tool: 'Bash', input: { command: 'rm -rf build' } })
 
   const last = JSON.parse(w.written[STATE] ?? '{}').events.at(-1)
@@ -244,6 +319,7 @@ test('a commit is celebrated, counted and worth XP', async ($, on) => {
   engine(on, w)
 
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await clawd($, '')
   await $.tool.call({ tool: 'Bash', command: 'git add . && git commit -m "feat: x"' })
 
   const state = JSON.parse(w.written[STATE] ?? '{}')
@@ -266,6 +342,7 @@ test('asking Clawd from the desktop gets Haiku\'s answer in a bubble', async ($,
   })
 
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await clawd($, '')
   w.written[COMMANDS] = 'ask what is a JPA entity?\r\n'
   await clock.advance(1_500)
 
@@ -285,6 +362,7 @@ test('/clawd stats reports the machine-wide day the pet added up', async ($, on)
   })
 
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await clawd($, '')
   const r = await clawd($, 'stats')
 
   expect(r.text).toContain('5h12m active')

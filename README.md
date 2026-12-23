@@ -23,7 +23,7 @@ At the prompt of a Claude Code terminal session, type:
 
 1. Claude Code asks **Add marketplace?** for `github:LIMJIALIH/clawd`. Answer `y`.
 2. Pick a scope. **User** makes Clawd available in every project.
-3. You see `Installed clawd`. Clawd is active in this session right away and in every new session.
+3. You see `Installed clawd`. The `/clawd` command is ready in this session and in every new one.
 
 ### Option 2: from a shell
 
@@ -107,13 +107,15 @@ claude plugin install clawd@clawd-npm
 
 ## Using it
 
-Clawd starts with your first Claude Code session. Only one Clawd runs at a time, however many
+Clawd stays off until you type `/clawd`: no pet, no tracking and no reminders. It then stays on for
+that session until you hide it or the session ends. Other sessions stay off until you type `/clawd`
+there too. `/clawd panel`, `stats` and `focus` work without bringing Clawd out. Only one Clawd runs at a time, however many
 terminals you have open.
 
 | Command | What it does |
 | --- | --- |
-| `/clawd` | Brings Clawd back onto the screen your mouse is on |
-| `/clawd hide` | Puts Clawd away |
+| `/clawd` | Turns Clawd on, or brings them back, onto the screen your mouse is on |
+| `/clawd hide` | Puts Clawd away and turns them off for this session |
 | `/clawd pet` | Pets Clawd |
 | `/clawd panel` | Opens the control panel beside the chat (model, context meter, focus, pomodoro) |
 | `/clawd stats` / `/clawd stats week` | Your active time, Claude sessions, prompts and commits |

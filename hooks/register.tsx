@@ -219,6 +219,13 @@ let lastWritten = ''
 // When this session last told the pet it is here; 0 once it has said goodbye.
 let aliveAt = 0
 let hasEnded = false
+// Off until /clawd: a session that never called Clawd shows, tracks and writes nothing.
+let isAwake = false
+// What /clawd asked of a pet still starting up; it ignores events queued before its first look.
+let pending: string[] = []
+// Whether this session has seen the pet up, and for how many ticks it has been gone since.
+let hasSeenPet = false
+let goneTicks = 0
 let toolKind = ''
 let turnStartedAt = 0
 let keyTimes: number[] = []
@@ -232,6 +239,7 @@ let project = ''
 
 const BEAT_MS = 20_000
 const PET_ALIVE_MS = 10_000
+const GONE_TICKS = 3
 
 // The pet's files live outside the mod folder, so writing them reloads nothing.
 async function petPath($: EngineInterface, file: string) {
@@ -272,7 +280,11 @@ async function writeSetting<K extends keyof Settings>($: EngineInterface, key: K
   await refreshSettings($)
 }
 
-async function syncPet($: EngineInterface) {
+async function syncPet($: EngineInterface, isForced = false) {
+  // A session that is off leaves the state to the ones that are not.
+  if (!isAwake && !isForced) {
+    return
+  }
   const now = await $.clock.now()
   // Before the state is read: nothing may wait between reading it and writing it, or an older
   // sync still waiting would overwrite a newer one.
@@ -304,7 +316,17 @@ async function pushEvent($: EngineInterface, kind: string, data?: Record<string,
   const at = await $.clock.now()
   eventSeq = Math.max(eventSeq + 1, at)
   events = [...events, { id: eventSeq, kind, at, ...(data ? { data } : {}) }].slice(-EVENT_KEEP)
-  await syncPet($)
+  // /clawd hide puts Clawd away from any session, even one that is off.
+  await syncPet($, kind === 'hide')
+}
+
+// For what a person asked for: waits until a pet still starting up can act on it.
+async function pushWhenUp($: EngineInterface, kind: string) {
+  if (await isPetAlive($)) {
+    await pushEvent($, kind)
+  } else {
+    pending.push(kind)
+  }
 }
 
 async function say($: EngineInterface, next: Mood, text: string) {
@@ -316,7 +338,7 @@ async function say($: EngineInterface, next: Mood, text: string) {
 }
 
 async function petClawd($: EngineInterface) {
-  await pushEvent($, 'pet')
+  await pushWhenUp($, 'pet')
   await say($, 'happy', pick(LINES.pet))
 }
 
@@ -479,7 +501,26 @@ async function tick($: EngineInterface) {
     aliveAt = now
   }
   await readPetCommands($)
-  const alive = Boolean(pet) || (await isPetAlive($))
+  const isUp = await isPetAlive($)
+  const alive = Boolean(pet) || isUp
+  if (alive) {
+    hasSeenPet = true
+    goneTicks = 0
+  } else if (hasSeenPet && ++goneTicks >= GONE_TICKS) {
+    // Hidden from its own menu or another session, or its session ended.
+    await sleep($)
+  }
+  // The pet's Hide may have been among its commands, too.
+  if (!isAwake) {
+    return
+  }
+  if (isUp && pending.length) {
+    const kinds = pending
+    pending = []
+    for (const kind of kinds) {
+      await pushEvent($, kind)
+    }
+  }
   if (alive !== (await read($, isPetRunning))) {
     await update($, isPetRunning, () => alive)
   }
@@ -613,6 +654,7 @@ async function onPetLine($: EngineInterface, line: string) {
       break
     case 'hide':
       $.ui.toast('Clawd went to hide. /clawd brings them back.')
+      await sleep($)
       break
     case 'ask':
       if (arg) await answer($, arg)
@@ -715,6 +757,55 @@ async function sayGoodbye($: EngineInterface) {
   await syncPet($)
 }
 
+// /clawd turns Clawd on for this session: the moods, the tracking and the reminders.
+async function wake($: EngineInterface) {
+  if (isAwake) {
+    return
+  }
+  isAwake = true
+  hasEnded = false
+  hasSeenPet = false
+  goneTicks = 0
+  lastActivity = await $.clock.now()
+  eventSeq = Math.max(eventSeq, lastActivity)
+  await update($, isBreakDue, () => false)
+  // Time spent without Clawd is no reason for a break, unless another session has them out.
+  if (!(await isPetAlive($)) || (await $.store.get('lastBreakAt')) === undefined) {
+    await $.store.set('lastBreakAt', lastActivity)
+  }
+  await refreshSettings($)
+  await learnSession($)
+  await track($)
+  await refreshModel($)
+  await refreshUsage($)
+  await say($, 'happy', pick(LINES.greet))
+
+  cancelTick?.()
+  // Runs on past this call; a failure of its is no reason to stop the session.
+  cancelTick = $.clock.every(TICK_MS, () => void tick($).catch(() => undefined)).cancel
+}
+
+// Off again, until the next /clawd.
+async function sleep($: EngineInterface) {
+  isAwake = false
+  cancelTick?.()
+  cancelTick = undefined
+  aliveAt = 0
+  toolKind = ''
+  turnStartedAt = 0
+  keyTimes = []
+  pending = []
+  await update($, isBreakDue, () => false)
+  await update($, isPetRunning, () => false)
+  await update($, mood, () => 'idle')
+}
+
+// Wakes Clawd and puts them on the desktop.
+async function summon($: EngineInterface) {
+  await wake($)
+  void startPet($).catch(() => undefined)
+}
+
 async function toggleFocus($: EngineInterface) {
   const on = !(await read($, isFocus))
   await writeSetting($, 'focus', on)
@@ -732,27 +823,23 @@ export const register: Register = on => {
       description: 'Clawd, your desktop coding buddy (args: hide, pet, panel, stats [week], focus, pomodoro)',
     })
 
-    lastActivity = await $.clock.now()
-    eventSeq = Math.max(eventSeq, lastActivity)
-    if ((await $.store.get('lastBreakAt')) === undefined) {
-      await $.store.set('lastBreakAt', lastActivity)
+    // Clawd stays off until /clawd. Already called, say before a /clear: carry on in the new session.
+    if (isAwake) {
+      hasEnded = false
+      activity = undefined
+      await learnSession($)
+      await track($)
+      await refreshModel($)
+      await refreshUsage($)
     }
-    await refreshSettings($)
-    await learnSession($)
-    await track($)
-    await refreshModel($)
-    await refreshUsage($)
-    await say($, 'happy', pick(LINES.greet))
-
-    cancelTick?.()
-    // Both run on past this hook; a failure of theirs is no reason to stop the session.
-    cancelTick = $.clock.every(TICK_MS, () => void tick($).catch(() => undefined)).cancel
-    void startPet($).catch(() => undefined)
 
     return next(e)
   })
 
   on('session.end', async ($, e, next) => {
+    if (!isAwake) {
+      return next(e)
+    }
     await track($).catch(() => undefined)
     await sayGoodbye($).catch(() => undefined)
 
@@ -764,11 +851,20 @@ export const register: Register = on => {
 
     if (arg === 'hide') {
       await stopPet($)
+      await sleep($)
       await $.ui.close({ id: PANE })
 
       return { text: 'Clawd is hiding. /clawd to bring them back.' }
     }
     if (arg === 'panel') {
+      if (!isAwake) {
+        // Nothing keeps these fresh while Clawd is off.
+        await refreshSettings($)
+        await refreshModel($)
+        await refreshUsage($)
+        await refreshToday($)
+        await update($, speech, () => 'Hi! I\'m Clawd 🦀')
+      }
       await $.ui.open({ id: PANE, title: TITLE })
 
       return { text: 'Clawd\'s control panel is open.' }
@@ -777,17 +873,19 @@ export const register: Register = on => {
       return { text: await statsReport($, rest) }
     }
     if (arg === 'focus') {
+      await refreshSettings($)
       await toggleFocus($)
 
       return { text: (await read($, isFocus)) ? 'Focus mode on: Clawd stays quiet.' : 'Focus mode off.' }
     }
     if (arg === 'pomodoro') {
-      await pushEvent($, 'pomodoro')
+      await summon($)
+      await pushWhenUp($, 'pomodoro')
 
       return { text: 'Pomodoro toggled on the desktop pet. 🍅' }
     }
 
-    void startPet($).catch(() => undefined)
+    await summon($)
     // Back from "Hide for 1 hour", if that is where they are.
     await pushEvent($, 'show')
     if (arg === 'pet') {
@@ -800,6 +898,9 @@ export const register: Register = on => {
   })
 
   on('prompt.submit', async ($, e, next) => {
+    if (!isAwake) {
+      return next(e)
+    }
     await say($, 'working', pick(LINES.submit))
     await track($, a => { a.prompts++ })
 
@@ -809,6 +910,9 @@ export const register: Register = on => {
     .catch(($, e, next) => next(e))
 
   on('prompt.change', async ($, e, next) => {
+    if (!isAwake) {
+      return next(e)
+    }
     keyTimes.push(await $.clock.now())
 
     return next(e)
@@ -817,7 +921,7 @@ export const register: Register = on => {
 
   on('tool.check', async ($, e, next) => {
     const r = await next(e)
-    if (r.decision === 'ask') {
+    if (isAwake && r.decision === 'ask') {
       // Waiting on the person: Clawd waves until the next thing happens.
       await pushEvent($, 'permission', { tool: e.tool }).catch(() => undefined)
     }
@@ -827,6 +931,9 @@ export const register: Register = on => {
     .catch(($, e, next) => next(e))
 
   on('tool.call', async ($, e, next) => {
+    if (!isAwake) {
+      return next(e)
+    }
     const file = (e as { file_path?: unknown }).file_path
     const command = (e as { command?: unknown }).command
     toolKind = kindForTool(e.tool)
@@ -843,7 +950,7 @@ export const register: Register = on => {
     .catch(($, e, next) => next(e))
 
   on('turn.start', async ($, e, next) => {
-    if (!turnStartedAt) {
+    if (isAwake && !turnStartedAt) {
       turnStartedAt = await $.clock.now()
     }
 
@@ -853,6 +960,9 @@ export const register: Register = on => {
 
   on('turn.complete', async ($, e, next) => {
     const done = await next(e)
+    if (!isAwake) {
+      return done
+    }
     const now = await $.clock.now()
     const took = turnStartedAt ? now - turnStartedAt : 0
     turnStartedAt = 0
@@ -912,13 +1022,13 @@ export const register: Register = on => {
           </Text>
           <Box flexDirection="row" flexWrap="wrap">
             <Button key="focus" label={focus ? 'Focus: on' : 'Focus: off'} onPress={() => void toggleFocus($)} />
-            <Button key="pomodoro" label="Pomodoro" onPress={() => void pushEvent($, 'pomodoro')} />
+            <Button key="pomodoro" label="Pomodoro" onPress={() => void summon($).then(() => pushWhenUp($, 'pomodoro'))} />
             <Button key="tracking" label={tracking ? 'Pause tracking' : 'Resume tracking'} onPress={() => void toggleTracking($)} />
           </Box>
         </Box>
 
         <Box flexDirection="row" marginTop={1}>
-          <Button key="pet" label="Pet" onPress={() => void petClawd($)} />
+          <Button key="pet" label="Pet" onPress={() => void summon($).then(() => petClawd($))} />
           {breakDue && <Button key="break" label="Done stretching" onPress={() => void takeBreak($)} />}
         </Box>
       </Box>
